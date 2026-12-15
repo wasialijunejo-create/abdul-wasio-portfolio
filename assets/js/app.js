@@ -1,0 +1,54 @@
+(()=>{
+const C=window.CONFIG||{};
+const sb=(/^https?:/.test(C.SUPABASE_URL||'')&&window.supabase)?window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY):null;
+window.sb=sb;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const U=u=>/^https?:\/\//i.test(u||'')?esc(u):'';
+const st=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
+const setTheme=t=>{document.documentElement.dataset.theme=t;st('theme',t)};
+setTheme(st('theme')||'dark');
+const page=document.body.dataset.page;
+if(page==='admin')return;
+const app=$('#app');
+const L=[['index','Home'],['about','About'],['education','Education'],['skills','Skills'],['projects','Projects'],['certificates','Certificates'],['blog','Blog'],['contact','Contact']];
+$('#nav').innerHTML=`<nav class="nav"><a class="brand" href="index.html" id="brand">Portfolio</a><button id="burger" aria-label="Menu">☰</button><div class="links" id="links">${L.map(([h,t])=>`<a href="${h}.html" class="${h===page?'on':''}">${t}</a>`).join('')}<a href="#" class="whatsapp js-wa" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a><a href="admin.html">Admin Login</a><button id="theme" aria-label="Toggle theme">◐</button></div></nav>`;
+$('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+$('#burger').onclick=()=>$('#links').classList.toggle('open');
+const msg=(t,c='err')=>`<p class="note ${c}">${esc(t)}</p>`;
+const empty=()=>`<p class="note mu">Nothing here yet.</p>`;
+const head=t=>`<h2>${t}</h2>`;
+const get=async(t,o='sort_order')=>{if(!sb)throw new Error('Database is not configured yet. Add your Supabase keys in assets/js/config.js.');const r=await sb.from(t).select('*').order(o,{ascending:true});if(r.error)throw r.error;return r.data};
+const btn=(u,t,c='')=>U(u)?`<a class="btn ${c}" href="${U(u)}" target="_blank" rel="noopener">${t}</a>`:'';
+const wa=s=>{const d=(s.whatsapp||'').replace(/\D/g,'');document.querySelectorAll('.js-wa').forEach(a=>{if(d){a.href='https://wa.me/'+d;a.style.display=''}else a.style.display='none'})};
+
+const R={
+index:async s=>`<section class="hero"><div><p class="mu">Hello, I'm</p><h1>${esc(s.name||'')}</h1><div id="typing"></div><p>${esc(s.intro||'')}</p><p class="mu pre">${esc(s.bio||'')}</p><div class="row">${btn(s.resume_url,'<i class="fa-solid fa-download"></i> My Resume','p')}${s.whatsapp?'<a class="btn wa js-wa" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>':''}${btn(s.linkedin,'<i class="fa-brands fa-linkedin"></i> LinkedIn')}${btn(s.github,'<i class="fa-brands fa-github"></i> GitHub')}</div></div>${U(s.photo_url)?`<img class="photo" src="${U(s.photo_url)}" alt="${esc(s.name)}">`:''}</section>${s.name?'':msg('Profile is empty. Log in to the admin panel and fill in Profile.','mu')}`,
+about:async s=>head('About me')+`<div class="hero" style="min-height:0"><div class="pre">${esc(s.about||s.bio||'')||empty()}</div>${U(s.photo_url)?`<img class="photo" src="${U(s.photo_url)}" alt="">`:''}</div>`,
+education:async()=>{const d=await get('education');return head('Education')+(d.length?`<div class="grid">${d.map(e=>`<article class="card">${U(e.image_url)?`<img loading="lazy" src="${U(e.image_url)}" alt="">`:''}<span class="badge">${esc([e.start_date,e.end_date].filter(Boolean).join(' – '))}</span><h3>${esc(e.degree)}</h3><p class="strong">${esc(e.institution)}</p><p class="pre">${esc(e.description)}</p></article>`).join('')}</div>`:empty())},
+skills:async()=>{const [c,k]=await Promise.all([get('skill_categories'),get('skills')]);return head('Skills')+(c.length?`<div class="grid">${c.map(x=>`<article class="card"><h3>${esc(x.name)}</h3>${k.filter(y=>y.category_id===x.id).map(y=>`<p><span class="strong">${esc(y.name)}</span>${y.level?` · ${esc(y.level)}`:''}${y.description?`<br>${esc(y.description)}`:''}</p>`).join('')||'<p>No skills yet.</p>'}</article>`).join('')}</div>`:empty())},
+projects:async()=>{const d=await get('projects');return head('Projects')+(d.length?`<div class="grid">${d.map(p=>`<article class="card">${U(p.cover_url)?`<img loading="lazy" src="${U(p.cover_url)}" alt="">`:''}<span class="badge">${esc([p.category,p.status].filter(Boolean).join(' · '))}</span><h3>${esc(p.title)}</h3><p class="pre">${esc(p.description)}</p>${p.tech?`<p class="strong">${esc(p.tech)}</p>`:''}<div class="det pre">${esc(p.details||'No further details.')}</div><div class="row" style="margin-top:6px"><button class="p" data-t>View Project</button>${btn(p.github_url,'<i class="fa-brands fa-github"></i> GitHub Repository')}${btn(p.demo_url,'Live Demo')}</div></article>`).join('')}</div>`:empty())},
+certificates:async()=>{const d=await get('certificates');return head('Certificates')+(d.length?`<div class="grid">${d.map(c=>`<article class="card">${U(c.image_url)?`<img loading="lazy" src="${U(c.image_url)}" alt="${esc(c.title)}">`:''}<h3>${esc(c.title)}</h3><p class="strong">${esc(c.issuer)}${c.issue_date?` · ${esc(c.issue_date)}`:''}</p><p>${esc(c.description)}</p><div class="row">${btn(c.verify_url,'Verify credential','p')}${btn(c.pdf_url,'View PDF')}</div></article>`).join('')}</div>`:empty())},
+blog:async()=>{const d=await get('blogs','id');window._b=d;return head('Blog')+`<div class="bar"><input id="bq" placeholder="Search posts"><select id="bc"><option value="">All categories</option>${[...new Set(d.map(x=>x.category).filter(Boolean))].map(c=>`<option>${esc(c)}</option>`).join('')}</select><select id="bs"><option value="n">Newest</option><option value="o">Oldest</option><option value="t">Title A–Z</option></select></div><div id="bl" class="grid"></div>`},
+contact:async s=>head('Contact')+`<div class="grid"><article class="card"><h3>Get in touch</h3>${s.email?`<p><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>`:''}${s.phone?`<p>${esc(s.phone)}</p>`:''}<div class="row">${s.whatsapp?'<a class="btn wa js-wa" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>':''}${btn(s.linkedin,'LinkedIn')}${btn(s.github,'GitHub')}</div></article><form class="card" id="cf"><label>Name<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="200"></label><label>Phone<input name="phone" maxlength="40"></label><label>Subject<input name="subject" maxlength="200"></label><label>Message<textarea name="message" rows="5" required maxlength="3000"></textarea></label><button class="p" type="submit">Send message</button><p id="cs" role="status"></p></form></div>`
+};
+
+const A={
+index:()=>{const w=(S.title||'').split('|').map(x=>x.trim()).filter(Boolean),el=$('#typing');if(!w.length||!el)return;let i=0,j=0,del=false;(function t(){const cur=w[i];el.textContent=cur.slice(0,j);if(!del&&j===cur.length){del=true;return setTimeout(t,1600)}if(del&&j===0){del=false;i=(i+1)%w.length}j+=del?-1:1;setTimeout(t,del?40:80)})()},
+projects:()=>app.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)b.closest('.card').querySelector('.det').classList.toggle('open')}),
+contact:()=>{$('#cf').onsubmit=async e=>{e.preventDefault();const f=e.target,o=Object.fromEntries(new FormData(f)),s=$('#cs');if(!sb){s.className='err';s.textContent='Database is not configured.';return}s.className='mu';s.textContent='Sending…';const r=await sb.from('messages').insert(o);if(r.error){s.className='err';s.textContent='Could not send your message. Please try again or use WhatsApp.'}else{s.className='ok';s.textContent='Message sent. Thank you!';f.reset()}}},
+blog:()=>{const d=window._b,g=$('#bl');const draw=()=>{const q=$('#bq').value.toLowerCase(),c=$('#bc').value,o=$('#bs').value;let r=d.filter(x=>(!c||x.category===c)&&(x.title+' '+(x.body||'')).toLowerCase().includes(q));r.sort((a,b)=>o==='t'?a.title.localeCompare(b.title):o==='o'?a.published_at.localeCompare(b.published_at):b.published_at.localeCompare(a.published_at));g.innerHTML=r.length?r.map(x=>`<article class="card">${U(x.cover_url)?`<img loading="lazy" src="${U(x.cover_url)}" alt="">`:''}<span class="badge">${esc(x.category||'General')}</span><p>${esc(x.published_at)} · ❤ ${x.likes}</p><h3>${esc(x.title)}</h3><p>${esc((x.body||'').slice(0,140))}…</p><button class="p" data-id="${x.id}">Read More</button></article>`).join(''):empty()};['bq','bc','bs'].forEach(i=>$('#'+i).addEventListener('input',draw));draw();
+g.addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)open(+b.dataset.id)});
+async function open(id){const x=d.find(y=>y.id===id),m=document.createElement('div');m.className='modal';const cm=async()=>{const r=await sb.from('comments').select('*').eq('blog_id',id).order('created_at');m.querySelector('#cl').innerHTML=(r.data||[]).map(c=>`<p><b>${esc(c.author)}</b>: ${esc(c.body)}</p>`).join('')||'<p class="mu">No comments yet.</p>'};
+m.innerHTML=`<div><button id="x">Close</button>${U(x.cover_url)?`<img style="width:100%;border-radius:10px;margin:12px 0" src="${U(x.cover_url)}" alt="">`:''}<h2>${esc(x.title)}</h2><p class="mu">${esc(x.published_at)} · ${esc(x.category||'')}</p><div class="pre" style="margin:14px 0">${esc(x.body)}</div><button id="lk">❤ <span id="lc">${x.likes}</span> Like</button><h3 style="margin-top:22px">Comments</h3><div id="cl"></div><form id="cmf"><label>Name<input name="author" required maxlength="60"></label><label>Comment<textarea name="body" rows="3" required maxlength="1000"></textarea></label><button class="p">Post comment</button> <span id="cmm"></span></form></div>`;
+document.body.appendChild(m);cm();m.onclick=e=>{if(e.target===m||e.target.id==='x')m.remove()};
+m.querySelector('#lk').onclick=async()=>{if(st('liked_'+id))return;const r=await sb.rpc('like_blog',{p_id:id});if(!r.error){st('liked_'+id,'1');x.likes=r.data;m.querySelector('#lc').textContent=r.data;draw()}};
+m.querySelector('#cmf').onsubmit=async e=>{e.preventDefault();const r=await sb.from('comments').insert({blog_id:id,...Object.fromEntries(new FormData(e.target))});m.querySelector('#cmm').textContent=r.error?'Could not post comment.':'';if(!r.error){e.target.reset();cm()}}}}
+};
+let S={};
+(async()=>{app.innerHTML='<p class="note mu">Loading…</p>';try{if(sb){const r=await sb.from('site').select('*').eq('id',1).maybeSingle();S=r.data||{}}}catch(e){}
+$('#brand').textContent=S.name||'Portfolio';document.title=(page==='index'?(S.site_title||S.name):`${page[0].toUpperCase()+page.slice(1)} | ${S.name||'Portfolio'}`)||'Portfolio';
+if(S.site_desc){const m=document.createElement('meta');m.name='description';m.content=S.site_desc;document.head.appendChild(m)}
+$('#foot').textContent=`© ${new Date().getFullYear()} ${S.name||''}`;
+try{app.innerHTML=await R[page](S);A[page]&&A[page]()}catch(e){app.innerHTML=msg(e.message||'Could not load data.')}wa(S)})();
+})();
